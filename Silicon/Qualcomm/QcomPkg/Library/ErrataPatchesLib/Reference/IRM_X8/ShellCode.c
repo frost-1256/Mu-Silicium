@@ -197,14 +197,14 @@ VOID OslArm64TransferToKernel(VOID *OsLoaderBlock, VOID *KernelAddress)
 
         *(UINT64 *)(CodeLocation)                                      = 0x910003FDA9BF7BFD; // stp x29, x30, [sp, #-0x10]! | mov x29, sp
         *(UINT64 *)(CodeLocation + ARM64_TOTAL_INSTRUCTION_LENGTH(2))  = 0x9257F908B6400248; // tbz x8, #0x28, #0x50        | and x8, x8, #0xfffffeffffffffff
-        *(UINT64 *)(CodeLocation + ARM64_TOTAL_INSTRUCTION_LENGTH(4))  = 0xAA0803F6B2400108; // orr x8, x8, #1              | mov x22, x8
+        *(UINT64 *)(CodeLocation + ARM64_TOTAL_INSTRUCTION_LENGTH(4))  = 0xAA0803EBB2400108; // orr x8, x8, #1              | mov x11, x8
         *(UINT64 *)(CodeLocation + ARM64_TOTAL_INSTRUCTION_LENGTH(6))  = 0x92780D29D53800A9; // mrs x9, mpidr_el1           | and x9, x9, #0xf00
-        *(UINT64 *)(CodeLocation + ARM64_TOTAL_INSTRUCTION_LENGTH(8))  = 0x52800115D2800014; // movz x20, #0                | movz w21, #0x8
-        *(UINT64 *)(CodeLocation + ARM64_TOTAL_INSTRUCTION_LENGTH(10)) = 0x540000A0EB49229F; // cmp x20, x9, lsr #8         | b.eq #0x40
-        *(UINT64 *)(CodeLocation + ARM64_TOTAL_INSTRUCTION_LENGTH(12)) = 0xAA0A02C8D370BE8A; // lsl x10, x20, #0x10         | orr x8, x22, x10
+        *(UINT64 *)(CodeLocation + ARM64_TOTAL_INSTRUCTION_LENGTH(8))  = 0x5280010DD280000C; // movz x12, #0                | movz w13, #0x8
+        *(UINT64 *)(CodeLocation + ARM64_TOTAL_INSTRUCTION_LENGTH(10)) = 0x540000A0EB49219F; // cmp x12, x9, lsr #8         | b.eq #0x40
+        *(UINT64 *)(CodeLocation + ARM64_TOTAL_INSTRUCTION_LENGTH(12)) = 0xAA0A0168D370BD8A; // lsl x10, x12, #0x10         | orr x8, x11, x10
         *(UINT64 *)(CodeLocation + ARM64_TOTAL_INSTRUCTION_LENGTH(14)) = 0xD5033F9FD518CBA8; // msr icc_sgi1r_el1, x8       | dsb sy
-        *(UINT64 *)(CodeLocation + ARM64_TOTAL_INSTRUCTION_LENGTH(16)) = 0x510006B591000694; // add x20, x20, #1            | sub w21, w21, #1
-        *(UINT64 *)(CodeLocation + ARM64_TOTAL_INSTRUCTION_LENGTH(18)) = 0x1400000235FFFF15; // cbnz w21, #0x28             | b #0x54
+        *(UINT64 *)(CodeLocation + ARM64_TOTAL_INSTRUCTION_LENGTH(16)) = 0x510005AD9100058C; // add x12, x12, #1            | sub w13, w13, #1
+        *(UINT64 *)(CodeLocation + ARM64_TOTAL_INSTRUCTION_LENGTH(18)) = 0x1400000235FFFF0D; // cbnz w13, #0x28             | b #0x54
         *(UINT64 *)(CodeLocation + ARM64_TOTAL_INSTRUCTION_LENGTH(20)) = 0xA8C17BFDD518CBA8; // msr icc_sgi1r_el1, x8       | ldp x29, x30, [sp], #0x10
         *(UINT32 *)(CodeLocation + ARM64_TOTAL_INSTRUCTION_LENGTH(22)) = 0xD65F03C0;         // ret
   }
