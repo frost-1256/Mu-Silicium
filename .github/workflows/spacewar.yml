@@ -2,6 +2,15 @@ name: Build UEFI for spacewar
 
 on:
   workflow_dispatch:
+    inputs:
+      build_type:
+        description: "UEFI build target (RELEASE hides FB logs and shows Silicium BGRT logo; DEBUG prints serial logs to FB)"
+        required: false
+        default: "RELEASE"
+        type: choice
+        options:
+          - RELEASE
+          - DEBUG
 
 jobs:
   build:
@@ -39,8 +48,10 @@ jobs:
 
       - name: Build UEFI for spacewar
         run: |
+          BUILD_TYPE="${{ inputs.build_type || 'RELEASE' }}"
+          echo "Building spacewar UEFI (${BUILD_TYPE})"
           time bash ./setup_env.sh -p apt
-          time python3 build_uefi.py -d spacewar -r DEBUG -c
+          time python3 build_uefi.py -d spacewar -r "${BUILD_TYPE}" -c
 
       - name: Update apt cache
         if: always()
@@ -50,7 +61,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: uefi-spacewar
+          name: uefi-spacewar-${{ inputs.build_type || 'RELEASE' }}
           path: ./Mu-*
           compression-level: 9
           if-no-files-found: warn
