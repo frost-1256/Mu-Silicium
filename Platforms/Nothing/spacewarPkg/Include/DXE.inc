@@ -46,6 +46,7 @@
   INF Binaries/spacewar/QcomPkg/Drivers/TLMMDxe/TLMMDxe.inf
   INF Binaries/spacewar/QcomPkg/Drivers/PmicDxe/PmicDxeLa.inf
   INF Binaries/spacewar/QcomPkg/Drivers/UFSDxe/UFSDxe.inf
+  INF spacewarPkg/Drivers/UfsGuardDxe/UfsGuardDxe.inf
   INF Binaries/spacewar/QcomPkg/Drivers/CmdDbDxe/CmdDbDxe.inf
   INF Binaries/spacewar/QcomPkg/Drivers/PwrUtilsDxe/PwrUtilsDxe.inf
   INF Binaries/spacewar/QcomPkg/Drivers/RpmhDxe/RpmhDxe.inf

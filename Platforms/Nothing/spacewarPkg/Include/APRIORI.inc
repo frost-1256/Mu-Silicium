@@ -42,6 +42,7 @@ APRIORI DXE {
 
   INF Binaries/spacewar/QcomPkg/Drivers/SdccDxe/SdccDxe.inf
   INF Binaries/spacewar/QcomPkg/Drivers/UFSDxe/UFSDxe.inf
+  INF spacewarPkg/Drivers/UfsGuardDxe/UfsGuardDxe.inf
 
   INF FatPkg/EnhancedFatDxe/Fat.inf
 

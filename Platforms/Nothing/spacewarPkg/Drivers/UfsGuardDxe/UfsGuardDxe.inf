@@ -1,0 +1,45 @@
+[Defines]
+  INF_VERSION                    = 0x0001001B
+  BASE_NAME                      = UfsGuardDxe
+  FILE_GUID                      = F8513E65-F3A2-499A-A7AF-E9E4EF0DD10A
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = UfsGuardDxeEntry
+
+[Sources]
+  UfsGuardDxe.c
+  EFIStorageWriteProtect.h
+
+[Packages]
+  MdePkg/MdePkg.dec
+  QcomPkg/QcomPkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  DebugLib
+  BaseLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  DevicePathLib
+  UefiLib
+
+[Protocols]
+  gEfiBlockIoProtocolGuid
+  gEfiBlockIo2ProtocolGuid
+  gEfiBlockIoCryptoProtocolGuid
+  gEfiDevicePathProtocolGuid
+
+[Guids]
+  gEfiUfsLU0Guid
+  gEfiUfsLU1Guid
+  gEfiUfsLU2Guid
+  gEfiUfsLU3Guid
+  gEfiUfsLU4Guid
+  gEfiUfsLU5Guid
+  gEfiUfsLU6Guid
+  gEfiUfsLU7Guid
+  gEfiEventReadyToBootGuid
+
+[Depex]
+  TRUE

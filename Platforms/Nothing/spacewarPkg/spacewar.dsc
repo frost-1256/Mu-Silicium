@@ -93,3 +93,8 @@
   # Touch power probe (FT3680 rails; see Drivers/TscPwrDxe)
   #
   spacewarPkg/Drivers/TscPwrDxe/TscPwrDxe.inf
+
+  #
+  # UFS write protection guard (LUN 1..4 hardware fPowerOnWPEn + non-LUN0 BlockIo; see Drivers/UfsGuardDxe)
+  #
+  spacewarPkg/Drivers/UfsGuardDxe/UfsGuardDxe.inf
