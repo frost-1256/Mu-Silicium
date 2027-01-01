@@ -217,22 +217,6 @@ STATIC CONST UINT32 mShellCode10248[] = {
 };
 
 //
-// Pre-TTBR MAGENTA breadcrumb placed at W+0x1580, called from W+0x648C instead of
-// W+0x48B90. Paints 32x32 MAGENTA at (192, 0) while still on UEFI 1:1 map, then
-// tail-branches directly to W+0x48B90.
-//
-STATIC CONST UINT32 mPreTtbrMark10248[] = {
-  0x58000344U, 0xB40002E4U, 0x58000345U, 0xB40002A5U,
-  0x910C0084U, 0x52801FE6U, 0x72BFFFE6U, 0xAA0680C6U,
-  0x52800407U, 0xA9001886U, 0xA9011886U, 0xA9021886U,
-  0xA9031886U, 0xA9041886U, 0xA9051886U, 0xA9061886U,
-  0xA9071886U, 0xD50B7A24U, 0x91010088U, 0xD50B7A28U,
-  0x8B050084U, 0x510004E7U, 0x35FFFE67U, 0xD5033F9FU,
-  0x14011D6CU, 0xD503201FU, 0x00000000U, 0x00000000U,
-  0x00000000U, 0x00000000U,
-};
-
-//
 // MMU-OFF Giant Hex-Text EL1 Synchronous / SError Exception FB reporter at
 // W+0x1600, hooked from W+0x1A0C (and W+0x1800 / W+0x1980 / W+0x1B80 -> W+0x1A00).
 // Disables SCTLR_EL1.{M,C}, clears a solid black box at Y=320..680, and draws
@@ -285,7 +269,6 @@ TryPatchWinload10248 (
 {
   EFI_PHYSICAL_ADDRESS           WinloadImgBase = mWinloadBase - 0x1000;
   EFI_PHYSICAL_ADDRESS           ShellAddr      = WinloadImgBase + 0x1210;
-  EFI_PHYSICAL_ADDRESS           PreTtbrAddr    = WinloadImgBase + 0x1580;
   EFI_PHYSICAL_ADDRESS           ExcAddr        = WinloadImgBase + 0x1600;
   EFI_GRAPHICS_OUTPUT_PROTOCOL  *Gop            = NULL;
   UINT64                         FbBase         = 0;
@@ -305,7 +288,6 @@ TryPatchWinload10248 (
   }
 
   if (!IsZeroRange (ShellAddr, sizeof (mShellCode10248)) ||
-      !IsZeroRange (PreTtbrAddr, sizeof (mPreTtbrMark10248)) ||
       !IsZeroRange (ExcAddr, sizeof (mExcReporter10248))) {
     DEBUG ((EFI_D_ERROR, "[WINLOAD] 10248 caves non-zero, skipping targeted KEP\n"));
     return FALSE;
@@ -321,19 +303,9 @@ TryPatchWinload10248 (
   *(UINT64 *)(UINTN)(ShellAddr + 0x218) = FbBase;
   *(UINT64 *)(UINTN)(ShellAddr + 0x220) = FbPitch;
 
-  CopyMem ((VOID *)PreTtbrAddr, (CONST VOID *)mPreTtbrMark10248, sizeof (mPreTtbrMark10248));
-  *(UINT64 *)(UINTN)(PreTtbrAddr + 0x68) = FbBase;
-  *(UINT64 *)(UINTN)(PreTtbrAddr + 0x70) = FbPitch;
-
   CopyMem ((VOID *)ExcAddr, (CONST VOID *)mExcReporter10248, sizeof (mExcReporter10248));
   *(UINT64 *)(UINTN)(ExcAddr + 0x158) = FbBase;
   *(UINT64 *)(UINTN)(ExcAddr + 0x160) = FbPitch;
-
-  if (ARM64_INSTRUCTION (WinloadImgBase + 0x648C) == 0x940109C1U) {
-    ARM64_INSTRUCTION (WinloadImgBase + 0x648C) = ARM64_BRANCH_LOCATION_INSTRUCTION (WinloadImgBase + 0x648C, PreTtbrAddr);
-    WriteBackInvalidateDataCacheRange ((VOID *)(WinloadImgBase + 0x648C), ARM64_INSTRUCTION_LENGTH);
-    InvalidateInstructionCacheRange   ((VOID *)(WinloadImgBase + 0x648C), ARM64_INSTRUCTION_LENGTH);
-  }
 
   if (ARM64_INSTRUCTION (WinloadImgBase + 0x1A0C) == 0x14000000U) {
     ARM64_INSTRUCTION (WinloadImgBase + 0x1A0C) = 0x17FFFEFDU; // b W+0x1600
@@ -360,14 +332,12 @@ TryPatchWinload10248 (
 
   WriteBackInvalidateDataCacheRange ((VOID *)ShellAddr, sizeof (mShellCode10248));
   InvalidateInstructionCacheRange   ((VOID *)ShellAddr, sizeof (mShellCode10248));
-  WriteBackInvalidateDataCacheRange ((VOID *)PreTtbrAddr, sizeof (mPreTtbrMark10248));
-  InvalidateInstructionCacheRange   ((VOID *)PreTtbrAddr, sizeof (mPreTtbrMark10248));
   WriteBackInvalidateDataCacheRange ((VOID *)ExcAddr, sizeof (mExcReporter10248));
   InvalidateInstructionCacheRange   ((VOID *)ExcAddr, sizeof (mExcReporter10248));
   WriteBackInvalidateDataCacheRange ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
   InvalidateInstructionCacheRange   ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
 
-  DEBUG ((EFI_D_WARN, "[WINLOAD] 10248 safe KEP + PreTTBR(0x%p) + MMU-off ExcFB(0x%p) FB=0x%lx pitch=%lu\n", PreTtbrAddr, ExcAddr, FbBase, FbPitch));
+  DEBUG ((EFI_D_WARN, "[WINLOAD] 10248 safe KEP(0x%p) + MMU-off HexExc(0x%p) FB=0x%lx pitch=%lu\n", ShellAddr, ExcAddr, FbBase, FbPitch));
   DEBUG ((EFI_D_WARN, "[WINLOAD] Patched Branch Instruction at 0x%p\n", Current));
   return TRUE;
 }

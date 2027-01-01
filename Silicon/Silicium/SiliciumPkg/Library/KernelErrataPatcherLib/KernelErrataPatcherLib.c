@@ -10,62 +10,16 @@
 
 #include <Library/DebugLib.h>
 #include <Library/UefiBootServicesTableLib.h>
-#include <Library/UefiRuntimeServicesTableLib.h>
-#include <Library/CacheMaintenanceLib.h>
 #include <Library/ErrataPatchesLib.h>
 #include <Library/PerformanceLib.h>
-#include <Protocol/GraphicsOutput.h>
 
 #include "KernelErrataPatcherLib.h"
 
 //
-// gBS / gRT Function Backups
+// gBS Function Backups
 //
-STATIC EFI_ALLOCATE_PAGES          mOrigAllocatePages        = NULL;
-STATIC EFI_EXIT_BOOT_SERVICES      mOrigExitBootServices     = NULL;
-STATIC EFI_SET_VIRTUAL_ADDRESS_MAP mOrigSetVirtualAddressMap = NULL;
-STATIC UINT64                      mDiagFbBase               = 0;
-STATIC UINT64                      mDiagFbPitch              = 0;
-
-STATIC
-VOID
-DiagPaintSquare (
-  IN UINT32 X,
-  IN UINT32 ColorBgra)
-{
-  if (mDiagFbBase == 0 || mDiagFbPitch == 0) {
-    return;
-  }
-
-  for (UINT32 Row = 0; Row < 32; Row++) {
-    volatile UINT32 *Line = (volatile UINT32 *)(UINTN)(mDiagFbBase + (UINT64)Row * mDiagFbPitch + (UINT64)X * 4ULL);
-    for (UINT32 Col = 0; Col < 32; Col++) {
-      Line[Col] = ColorBgra;
-    }
-    WriteBackInvalidateDataCacheRange ((VOID *)(UINTN)(mDiagFbBase + (UINT64)Row * mDiagFbPitch + (UINT64)X * 4ULL), 32 * 4);
-  }
-}
-
-STATIC
-EFI_STATUS
-EFIAPI
-KepSetVirtualAddressMapHook (
-  IN UINTN                  MemoryMapSize,
-  IN UINTN                  DescriptorSize,
-  IN UINT32                 DescriptorVersion,
-  IN EFI_MEMORY_DESCRIPTOR *VirtualMap)
-{
-  EFI_STATUS Status;
-
-  // YELLOW at (64, 0): SetVirtualAddressMap entered
-  DiagPaintSquare (64, 0xFFFFFF00U);
-
-  Status = mOrigSetVirtualAddressMap (MemoryMapSize, DescriptorSize, DescriptorVersion, VirtualMap);
-
-  // CYAN at (128, 0): SVAM returned EFI_SUCCESS (ORANGE if error)
-  DiagPaintSquare (128, EFI_ERROR (Status) ? 0xFFFF8000U : 0xFF00FFFFU);
-  return Status;
-}
+STATIC EFI_ALLOCATE_PAGES     mOrigAllocatePages    = NULL;
+STATIC EFI_EXIT_BOOT_SERVICES mOrigExitBootServices = NULL;
 
 //
 // Winload Memory
@@ -200,31 +154,9 @@ KepExitBootServicesHook (
     DEBUG ((EFI_D_ERROR, "[KEP] Failed to Reprotect Winload .text Section! Status = %r\n", Status));
   }
 
-  // Capture GOP framebuffer for post-EBS color breadcrumbs
-  if (mDiagFbBase == 0) {
-    EFI_GRAPHICS_OUTPUT_PROTOCOL *Gop = NULL;
-    if (!EFI_ERROR (gBS->LocateProtocol (&gEfiGraphicsOutputProtocolGuid, NULL, (VOID **)&Gop)) &&
-        Gop != NULL && Gop->Mode != NULL && Gop->Mode->Info != NULL) {
-      mDiagFbBase  = (UINT64)Gop->Mode->FrameBufferBase;
-      mDiagFbPitch = (UINT64)Gop->Mode->Info->PixelsPerScanLine * 4ULL;
-    }
-  }
-
-  // Hook gRT->SetVirtualAddressMap once for YELLOW/CYAN breadcrumbs
-  if (mOrigSetVirtualAddressMap == NULL && gRT != NULL && gRT->SetVirtualAddressMap != NULL) {
-    mOrigSetVirtualAddressMap = gRT->SetVirtualAddressMap;
-    gRT->SetVirtualAddressMap = KepSetVirtualAddressMapHook;
-    gRT->Hdr.CRC32 = 0;
-    gBS->CalculateCrc32 (gRT, sizeof (EFI_RUNTIME_SERVICES), &gRT->Hdr.CRC32);
-  }
-
 exit:
   // Call Original EBS
-  Status = mOrigExitBootServices (ImageHandle, MapKey);
-
-  // RED at (0, 0) if EBS succeeded (dark red if EBS returned error / retry)
-  DiagPaintSquare (0, EFI_ERROR (Status) ? 0xFF800000U : 0xFFFF0000U);
-  return Status;
+  return mOrigExitBootServices (ImageHandle, MapKey);
 }
 
 VOID
