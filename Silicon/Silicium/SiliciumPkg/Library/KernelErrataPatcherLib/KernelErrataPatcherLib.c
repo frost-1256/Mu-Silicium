@@ -142,6 +142,9 @@ KepExitBootServicesHook (
     goto exit;
   }
 
+  // Ensure Platform Errata Patches (e.g. ACTLR_EL1) are applied even if .text was populated after KepAllocatePagesHook
+  ApplyPlatformErrataPatches (mWinloadBase, mWinloadEnd);
+
   // Patch Transfer to Kernel
   PatchWinloadTransferToKernel (ShellCode, ShellCodeSize);
 
