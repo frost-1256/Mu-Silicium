@@ -26,6 +26,7 @@
 [LibraryClasses]
   DebugLib
   UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
   CacheMaintenanceLib
   ErrataPatchesLib
   PerformanceLib
