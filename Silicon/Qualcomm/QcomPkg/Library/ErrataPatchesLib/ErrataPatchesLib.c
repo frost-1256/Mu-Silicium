@@ -29,14 +29,15 @@ ApplyReadActlrEl1Patch (
     }
 
     // Replace Instruction | mov x?, #0x0
-    ARM64_INSTRUCTION (Current) = 0xD2800000 | (Instruction & 0x1F);
+    UINT32 NewInstruction = 0xD2800000 | (Instruction & 0x1F);
+    ARM64_INSTRUCTION (Current) = NewInstruction;
 
     // Flush Cache
     WriteBackInvalidateDataCacheRange ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
     InvalidateInstructionCacheRange   ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
 
-    // Show Progress
-    DEBUG ((EFI_D_WARN, "[WINLOAD] Patched ACTLR_EL1 Instruction at 0x%p\n", Current));
+    // Show Progress (with read-back to verify persistence)
+    DEBUG ((EFI_D_WARN, "[WINLOAD] Patched ACTLR_EL1 at 0x%p (0x%08x -> 0x%08x, rb=0x%08x)\n", Current, Instruction, NewInstruction, ARM64_INSTRUCTION (Current)));
   }
 }
 #endif
