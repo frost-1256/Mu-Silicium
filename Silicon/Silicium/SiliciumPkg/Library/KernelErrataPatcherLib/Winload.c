@@ -171,54 +171,59 @@ IsWinloadMemory (
 }
 
 //
-// Targeted 26100.10248 KEP payload (v38i): installs GIC x10 stub at N+0x688800,
-// permanent EfiRuntimeServicesCode KeBugCheck2/KeBugCheckEx trampoline at
-// N+0x688900 (survives MmFreeLoaderBlock; displays (N_lo32<<32)|Code / P1 / P2 / LR),
-// patches all 5 KEP sites + KeBugCheck2 + KeBugCheckEx, syncs I-cache, and
-// branches to W+0x1080.
+// Targeted 26100.10248 KEP payload (v38j): installs GIC x10 stub at N+0x688800,
+// permanent EfiRuntimeServicesCode 4-entry dumper at N+0x688900 hooking
+// KeBugCheck2 (tag 1), KeBugCheckEx (tag 2), PSCI SYSTEM_RESET (tag 3), and
+// PSCI SYSTEM_OFF (tag 4) with proper ISB barriers and atomic count gating (5 vs 9),
+// patches 5 KEP sites + 4 diag sites, syncs I-cache, and branches to W+0x1080.
 //
 STATIC CONST UINT32 mShellCode10248[] = {
   0xD538740FU, 0xD16AD822U, 0xD13C8042U, 0xD5087802U,
-  0xD5033FDFU, 0xD5387409U, 0x37000A09U, 0x79400043U,
-  0x528B49A4U, 0x6B04007FU, 0x54000981U, 0xF9400803U,
-  0xF9401864U, 0xEB02009FU, 0x54000901U, 0xB9404064U,
-  0x52940005U, 0x72A02485U, 0x6B05009FU, 0x54000861U,
+  0xD5033FDFU, 0xD5387409U, 0x37000A49U, 0x79400043U,
+  0x528B49A4U, 0x6B04007FU, 0x540009C1U, 0xF9400803U,
+  0xF9401864U, 0xEB02009FU, 0x54000941U, 0xB9404064U,
+  0x52940005U, 0x72A02485U, 0x6B05009FU, 0x540008A1U,
   0x915A2043U, 0x91200063U, 0xD5087823U, 0xD5033FDFU,
-  0xD5387409U, 0x370007A9U, 0xAA0303E4U, 0x528002E5U,
-  0xB8404486U, 0x35000726U, 0x510004A5U, 0x35FFFFA5U,
-  0x10000727U, 0xAA0303E4U, 0x528002E5U, 0xB84044E6U,
+  0xD5387409U, 0x370007E9U, 0xAA0303E4U, 0x528002E5U,
+  0xB8404486U, 0x35000766U, 0x510004A5U, 0x35FFFFA5U,
+  0x10000767U, 0xAA0303E4U, 0x528002E5U, 0xB84044E6U,
   0xB8004486U, 0x510004A5U, 0x35FFFFA5U, 0xAA0303E4U,
   0x52800085U, 0xD50B7A24U, 0x91008084U, 0x510004A5U,
-  0x35FFFFA5U, 0x91040063U, 0xAA0303E4U, 0x52800385U,
-  0xB8404486U, 0x35000206U, 0x510004A5U, 0x35FFFFA5U,
-  0x10000787U, 0xAA0303E4U, 0x52800385U, 0xB84044E6U,
-  0xB8004486U, 0x510004A5U, 0x35FFFFA5U, 0xAA0303E4U,
-  0x52800085U, 0xD50B7A24U, 0x91008084U, 0x510004A5U,
-  0x35FFFFA5U, 0x10000967U, 0x528000E5U, 0xB84044E6U,
-  0xB84044E8U, 0xB84044EAU, 0x8B060044U, 0xD5087824U,
-  0xD5033FDFU, 0xD5387409U, 0x370000C9U, 0xB940008BU,
-  0x6B08017FU, 0x54000061U, 0xB900008AU, 0xD50B7A24U,
-  0x510004A5U, 0x35FFFE45U, 0xD5033B9FU, 0xD5087100U,
-  0xD5033B9FU, 0xD5033FDFU, 0xD518740FU, 0xD5033FDFU,
-  0x17FFFF44U, 0xA9BF7BFDU, 0x910003FDU, 0xB640024AU,
-  0x9257F94AU, 0xB240014AU, 0xAA0A03EBU, 0xD53800A9U,
-  0x92780D29U, 0xD280000CU, 0x5280010DU, 0xEB49219FU,
-  0x540000A0U, 0xD370BD88U, 0xAA08016AU, 0xD518CBAAU,
-  0xD5033F9FU, 0x9100058CU, 0x510005ADU, 0x35FFFF0DU,
-  0x14000002U, 0xD518CBAAU, 0xA8C17BFDU, 0xD65F03C0U,
-  0xD5034FDFU, 0xAA0103E9U, 0xAA0203EAU, 0x10FFFFAEU,
-  0xD15A21CEU, 0xD12401CEU, 0xD3607DCEU, 0x2A0003E1U,
-  0xAA0101C1U, 0xAA0903E3U, 0xAA0A03E4U, 0xAA1E03E2U,
-  0x5800018BU, 0x580001ACU, 0xD538204DU, 0x9278F9ADU,
-  0xD518204DU, 0xD518200BU, 0xD508871FU, 0xD5033F9FU,
-  0xD5033FDFU, 0xD61F0180U, 0xD503201FU, 0xD503201FU,
+  0x35FFFFA5U, 0x528000ACU, 0x91040063U, 0xAA0303E4U,
+  0x52800545U, 0xB8404486U, 0x35000226U, 0x510004A5U,
+  0x35FFFFA5U, 0x100007A7U, 0xAA0303E4U, 0x52800545U,
+  0xB84044E6U, 0xB8004486U, 0x510004A5U, 0x35FFFFA5U,
+  0xAA0303E4U, 0x528000C5U, 0xD50B7A24U, 0x91008084U,
+  0x510004A5U, 0x35FFFFA5U, 0x5280012CU, 0x10000B27U,
+  0x2A0C03E5U, 0xB84044E6U, 0xB84044E8U, 0xB84044EAU,
+  0x8B060044U, 0xD5087824U, 0xD5033FDFU, 0xD5387409U,
+  0x370000C9U, 0xB940008BU, 0x6B08017FU, 0x54000061U,
+  0xB900008AU, 0xD50B7A24U, 0x510004A5U, 0x35FFFE45U,
+  0xD5033B9FU, 0xD5087100U, 0xD5033B9FU, 0xD5033FDFU,
+  0xD518740FU, 0xD5033FDFU, 0x17FFFF42U, 0xA9BF7BFDU,
+  0x910003FDU, 0xB640024AU, 0x9257F94AU, 0xB240014AU,
+  0xAA0A03EBU, 0xD53800A9U, 0x92780D29U, 0xD280000CU,
+  0x5280010DU, 0xEB49219FU, 0x540000A0U, 0xD370BD88U,
+  0xAA08016AU, 0xD518CBAAU, 0xD5033F9FU, 0x9100058CU,
+  0x510005ADU, 0x35FFFF0DU, 0x14000002U, 0xD518CBAAU,
+  0xA8C17BFDU, 0xD65F03C0U, 0x52800030U, 0x14000007U,
+  0x52800050U, 0x14000005U, 0x52800070U, 0x14000003U,
+  0x52800090U, 0x14000001U, 0xD5034FDFU, 0xAA0103E9U,
+  0xAA0203EAU, 0x10FFFEAEU, 0xD15A21CEU, 0xD12401CEU,
+  0x2A1001CEU, 0xD3607DCEU, 0x2A0003E1U, 0xAA0101C1U,
+  0xAA0903E3U, 0xAA0A03E4U, 0xAA1E03E2U, 0x71000E1FU,
+  0x54000063U, 0xF94007A3U, 0xAA1403E4U, 0x580001ABU,
+  0x580001CCU, 0xD538204DU, 0x9278F9ADU, 0xD518204DU,
+  0xD5033FDFU, 0xD518200BU, 0xD5033FDFU, 0xD508871FU,
+  0xD5033F9FU, 0xD5033FDFU, 0xD61F0180U, 0xD503201FU,
   0x00000000U, 0x00000000U, 0x00000000U, 0x00000000U,
   0x00276440U, 0xD5381028U, 0xD2800008U, 0x005E1D20U,
   0xD5381028U, 0xD2800008U, 0x0050E4D8U, 0xD5181028U,
   0xD503201FU, 0x0048CD98U, 0xD53BD2A8U, 0xD2800008U,
   0x004B26F8U, 0xD518CBAAU, 0x94075842U, 0x0025A660U,
   0xD503237FU, 0x1410B8A8U, 0x0025B340U, 0xD503237FU,
-  0x1410B570U,
+  0x1410B572U, 0x00486368U, 0x18000300U, 0x1408096AU,
+  0x0048669CU, 0x180002A0U, 0x1408089FU,
 };
 
 //
@@ -252,6 +257,83 @@ STATIC CONST UINT32 mExcReporter10248[] = {
   0x000F8E8FU, 0x000F8E88U, 0x00000000U, 0x00000000U,
   0x00000000U, 0x00000000U,
 };
+
+typedef EFI_STATUS (EFIAPI *PMIC_PON_GET_PON_REASON_FN) (
+  IN  UINT32  PmicDeviceIndex,
+  OUT UINT32 *Reason);
+
+typedef EFI_STATUS (EFIAPI *PMIC_PON_WARM_RESET_STATUS_FN) (
+  IN  UINT32   PmicDeviceIndex,
+  OUT BOOLEAN *WarmReset);
+
+typedef struct {
+  UINT64                       Revision;
+  VOID                        *GetSpareReg;
+  VOID                        *SetSpareReg;
+  PMIC_PON_GET_PON_REASON_FN   GetPonReason;
+  PMIC_PON_WARM_RESET_STATUS_FN WarmResetStatus;
+} DIAG_QCOM_PMIC_PON_PROTOCOL;
+
+STATIC CONST EFI_GUID mDiagQcomPmicPonGuid = {
+  0x97044b58, 0xfea4, 0x4ad0,
+  { 0x9d, 0x0b, 0xe4, 0x17, 0xd6, 0x0f, 0x11, 0xa1 }
+};
+
+STATIC
+VOID
+DumpPmicPonReason (
+  VOID)
+{
+  DIAG_QCOM_PMIC_PON_PROTOCOL *Pon        = NULL;
+  EFI_STATUS                   StLoc;
+  EFI_STATUS                   StPon;
+  EFI_STATUS                   StWarm;
+  UINT32                       Reason     = 0;
+  BOOLEAN                      Warm       = FALSE;
+  UINTN                        GetPonAddr;
+  UINTN                        ImgBase;
+  CONST UINT8                 *Fifo;
+
+  StLoc = gBS->LocateProtocol ((EFI_GUID *)&mDiagQcomPmicPonGuid, NULL, (VOID **)&Pon);
+  if (EFI_ERROR (StLoc) || Pon == NULL) {
+    DEBUG ((EFI_D_WARN, "[PON] LocateProtocol failed: %r\n", StLoc));
+    return;
+  }
+
+  StPon  = (Pon->GetPonReason != NULL) ? Pon->GetPonReason (0, &Reason) : EFI_UNSUPPORTED;
+  StWarm = (Pon->WarmResetStatus != NULL) ? Pon->WarmResetStatus (0, &Warm) : EFI_UNSUPPORTED;
+  DEBUG ((EFI_D_WARN, "[PON] rev=0x%lx st=%r/%r reason=0x%02x warm=%u\n",
+          Pon->Revision, StPon, StWarm, Reason & 0xFFU, Warm ? 1U : 0U));
+
+  // Verify spacewar PmicDxeLa.efi layout before reading cached 29-entry PON FIFO (+0x21F00)
+  GetPonAddr = (UINTN)Pon->GetPonReason;
+  if (Pon->Revision == 0x00010001ULL &&
+      GetPonAddr > 0x27E0U &&
+      ((GetPonAddr - 0x27E0U) & 0xFFFU) == 0) {
+    ImgBase = GetPonAddr - 0x27E0U;
+    if ((UINTN)Pon->WarmResetStatus == (ImgBase + 0x282CU) &&
+        *(CONST UINT16 *)ImgBase == 0x5A4DU &&
+        *(CONST UINT32 *)(ImgBase + 0x27E0U) == 0xA9BE7BFDU &&
+        *(CONST UINT32 *)(ImgBase + 0x282CU) == 0xB4000221U &&
+        *(CONST UINT8 *)(ImgBase + 0x21FE9U) != 0) {
+      Fifo = (CONST UINT8 *)(ImgBase + 0x21F00U);
+      DEBUG ((EFI_D_WARN, "[PON0] %02x:%02x=%02x%02x %02x:%02x=%02x%02x %02x:%02x=%02x%02x %02x:%02x=%02x%02x %02x:%02x=%02x%02x %02x:%02x=%02x%02x\n",
+              Fifo[2],  Fifo[3],  Fifo[1],  Fifo[0],
+              Fifo[6],  Fifo[7],  Fifo[5],  Fifo[4],
+              Fifo[10], Fifo[11], Fifo[9],  Fifo[8],
+              Fifo[14], Fifo[15], Fifo[13], Fifo[12],
+              Fifo[18], Fifo[19], Fifo[17], Fifo[16],
+              Fifo[22], Fifo[23], Fifo[21], Fifo[20]));
+      DEBUG ((EFI_D_WARN, "[PON1] %02x:%02x=%02x%02x %02x:%02x=%02x%02x %02x:%02x=%02x%02x %02x:%02x=%02x%02x %02x:%02x=%02x%02x %02x:%02x=%02x%02x\n",
+              Fifo[26], Fifo[27], Fifo[25], Fifo[24],
+              Fifo[30], Fifo[31], Fifo[29], Fifo[28],
+              Fifo[34], Fifo[35], Fifo[33], Fifo[32],
+              Fifo[38], Fifo[39], Fifo[37], Fifo[36],
+              Fifo[42], Fifo[43], Fifo[41], Fifo[40],
+              Fifo[46], Fifo[47], Fifo[45], Fifo[44]));
+    }
+  }
+}
 
 STATIC
 BOOLEAN
@@ -332,8 +414,8 @@ TryPatchWinload10248 (
   InvalidateInstructionCacheRange   ((VOID *)(UINTN)RtBase, EFI_PAGE_SIZE);
 
   CopyMem ((VOID *)ShellAddr, (CONST VOID *)mShellCode10248, sizeof (mShellCode10248));
-  *(UINT64 *)(UINTN)(ShellAddr + 0x220) = (UINT64)(RtBase + 0x1000);
-  *(UINT64 *)(UINTN)(ShellAddr + 0x228) = (UINT64)(RtBase + 0x0008);
+  *(UINT64 *)(UINTN)(ShellAddr + 0x260) = (UINT64)(RtBase + 0x1000);
+  *(UINT64 *)(UINTN)(ShellAddr + 0x268) = (UINT64)(RtBase + 0x0008);
 
   CopyMem ((VOID *)ExcAddr, (CONST VOID *)mExcReporter10248, sizeof (mExcReporter10248));
   *(UINT64 *)(UINTN)(ExcAddr + 0x158) = FbBase;
@@ -369,8 +451,9 @@ TryPatchWinload10248 (
   WriteBackInvalidateDataCacheRange ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
   InvalidateInstructionCacheRange   ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
 
-  DEBUG ((EFI_D_WARN, "[WINLOAD] 10248 v38i KEP(0x%p) + RT-BC(0x%lx, TTBR0=0x%lx) FB=0x%lx pitch=%lu\n", ShellAddr, RtBase + 0x8, RtBase + 0x1000, FbBase, FbPitch));
-  DEBUG ((EFI_D_WARN, "[WINLOAD] Patched Branch Instruction at 0x%p\n", Current));
+  DEBUG ((EFI_D_WARN, "[WINLOAD] 10248 v38j KEP+4Entry(RT=0x%lx TTBR0=0x%lx) FB=0x%lx\n", RtBase + 0x8, RtBase + 0x1000, FbBase));
+  DumpPmicPonReason ();
+  gBS->Stall (6000000);
   return TRUE;
 }
 
