@@ -168,6 +168,132 @@ IsWinloadMemory (
   return FALSE;
 }
 
+//
+// Targeted, non-destructive, OOB-free, cache-coherent KEP payload for
+// Windows 11 26H2 (winload/ntoskrnl 10.0.26100.10248), placed at W+0x1210.
+// Patches only the 5 verified instructions in ntoskrnl.exe, places the
+// BugCheck-0x101-safe GIC x10 stub into verified zero padding at N+0x688800,
+// performs full DC CVAC + DSB ISH + IC IALLUIS + DSB ISH + ISB, skips the
+// optional framebuffer breadcrumb (FbBase=0 at +0x218), and branches to W+0x1080.
+//
+STATIC CONST UINT32 mShellCode10248[] = {
+  0xD538740FU, 0xD16AD822U, 0xD13C8042U, 0xD5087802U,
+  0xD5033FDFU, 0xD5387409U, 0x37000AE9U, 0x79400043U,
+  0x528B49A4U, 0x6B04007FU, 0x54000A61U, 0xF9400803U,
+  0xF9401864U, 0xEB02009FU, 0x540009E1U, 0xB9404064U,
+  0x52940005U, 0x72A02485U, 0x6B05009FU, 0x54000941U,
+  0x915A2043U, 0x91200063U, 0xD5087823U, 0xD5033FDFU,
+  0xD5387409U, 0x37000889U, 0xAA0303E4U, 0x528002E5U,
+  0xB8404486U, 0x35000806U, 0x510004A5U, 0x35FFFFA5U,
+  0x10000807U, 0xAA0303E4U, 0x528002E5U, 0xB84044E6U,
+  0xB8004486U, 0x510004A5U, 0x35FFFFA5U, 0xAA0303E4U,
+  0x52800085U, 0xD50B7A24U, 0x91008084U, 0x510004A5U,
+  0x35FFFFA5U, 0x10000947U, 0x528000A5U, 0xB84044E6U,
+  0xB84044E8U, 0xB84044EAU, 0x8B060044U, 0xD5087824U,
+  0xD5033FDFU, 0xD5387409U, 0x370000C9U, 0xB940008BU,
+  0x6B08017FU, 0x54000061U, 0xB900008AU, 0xD50B7A24U,
+  0x510004A5U, 0x35FFFE45U, 0xD5033B9FU, 0xD5087100U,
+  0xD5033B9FU, 0xD5033FDFU, 0x58000884U, 0xB4000344U,
+  0x58000885U, 0xB4000305U, 0xD5087824U, 0xD5033FDFU,
+  0xD5387409U, 0x37000289U, 0x529FE006U, 0x72BFE006U,
+  0xAA0680C6U, 0x52800407U, 0xA9001886U, 0xA9011886U,
+  0xA9021886U, 0xA9031886U, 0xA9041886U, 0xA9051886U,
+  0xA9061886U, 0xA9071886U, 0xD50B7A24U, 0x91010088U,
+  0xD50B7A28U, 0x8B050084U, 0x510004E7U, 0x35FFFE67U,
+  0xD5033F9FU, 0xD518740FU, 0xD5033FDFU, 0x17FFFF3DU,
+  0xA9BF7BFDU, 0x910003FDU, 0xB640024AU, 0x9257F94AU,
+  0xB240014AU, 0xAA0A03EBU, 0xD53800A9U, 0x92780D29U,
+  0xD280000CU, 0x5280010DU, 0xEB49219FU, 0x540000A0U,
+  0xD370BD88U, 0xAA08016AU, 0xD518CBAAU, 0xD5033F9FU,
+  0x9100058CU, 0x510005ADU, 0x35FFFF0DU, 0x14000002U,
+  0xD518CBAAU, 0xA8C17BFDU, 0xD65F03C0U, 0x00276440U,
+  0xD5381028U, 0xD2800008U, 0x005E1D20U, 0xD5381028U,
+  0xD2800008U, 0x0050E4D8U, 0xD5181028U, 0xD503201FU,
+  0x0048CD98U, 0xD53BD2A8U, 0xD2800008U, 0x004B26F8U,
+  0xD518CBAAU, 0x94075842U, 0x00000000U, 0x00000000U,
+  0x00000000U, 0x00000000U,
+};
+
+STATIC
+BOOLEAN
+IsZeroRange (
+  IN EFI_PHYSICAL_ADDRESS Start,
+  IN UINTN                Length)
+{
+  for (UINTN Off = 0; Off < Length; Off += ARM64_INSTRUCTION_LENGTH) {
+    if (ARM64_INSTRUCTION (Start + Off) != 0) {
+      return FALSE;
+    }
+  }
+  return TRUE;
+}
+
+STATIC
+BOOLEAN
+TryPatchWinload10248 (
+  IN EFI_PHYSICAL_ADDRESS Current)
+{
+  EFI_PHYSICAL_ADDRESS WinloadImgBase = mWinloadBase - 0x1000;
+  EFI_PHYSICAL_ADDRESS ShellAddr      = WinloadImgBase + 0x1210;
+
+  if (Current != WinloadImgBase + 0x69C4) {
+    return FALSE;
+  }
+
+  if ((WinloadImgBase + 0x23000) > mWinloadEnd) {
+    return FALSE;
+  }
+
+  if (ARM64_INSTRUCTION (WinloadImgBase + 0x177F4) != 0x7100067FU ||
+      ARM64_INSTRUCTION (WinloadImgBase + 0x226AC) != 0x9406D3D3U) {
+    return FALSE;
+  }
+
+  if (!IsZeroRange (ShellAddr, sizeof (mShellCode10248))) {
+    DEBUG ((EFI_D_ERROR, "[WINLOAD] 10248 cave non-zero, skipping targeted KEP\n"));
+    return FALSE;
+  }
+
+  CopyMem ((VOID *)ShellAddr, (CONST VOID *)mShellCode10248, sizeof (mShellCode10248));
+  ARM64_INSTRUCTION (Current) = ARM64_BRANCH_LOCATION_INSTRUCTION (Current, ShellAddr);
+
+  WriteBackInvalidateDataCacheRange ((VOID *)ShellAddr, sizeof (mShellCode10248));
+  InvalidateInstructionCacheRange   ((VOID *)ShellAddr, sizeof (mShellCode10248));
+  WriteBackInvalidateDataCacheRange ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
+  InvalidateInstructionCacheRange   ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
+
+  DEBUG ((EFI_D_WARN, "[WINLOAD] Installed targeted 26100.10248 KEP at 0x%p\n", ShellAddr));
+  DEBUG ((EFI_D_WARN, "[WINLOAD] Patched Branch Instruction at 0x%p\n", Current));
+  return TRUE;
+}
+
+STATIC
+EFI_PHYSICAL_ADDRESS
+FindTextZeroCave (
+  IN EFI_PHYSICAL_ADDRESS Base,
+  IN EFI_PHYSICAL_ADDRESS End,
+  IN UINTN                RequiredSize)
+{
+  // Leave 8-byte zero guards on both ends so adjacent code/vector tables are never clipped
+  CONST UINTN GuardBytes = 2 * ARM64_INSTRUCTION_LENGTH;
+  CONST UINTN NeedBytes  = RequiredSize + (2 * GuardBytes);
+  UINTN       ZeroRun    = 0;
+
+  for (EFI_PHYSICAL_ADDRESS Addr = Base; Addr + ARM64_INSTRUCTION_LENGTH <= End; Addr += ARM64_INSTRUCTION_LENGTH) {
+    if (ARM64_INSTRUCTION (Addr) == 0) {
+      ZeroRun += ARM64_INSTRUCTION_LENGTH;
+      if (ZeroRun >= NeedBytes) {
+        EFI_PHYSICAL_ADDRESS CaveStart = (Addr + ARM64_INSTRUCTION_LENGTH) - ZeroRun + GuardBytes;
+        return CaveStart;
+      }
+    } else {
+      ZeroRun = 0;
+    }
+  }
+
+  return 0;
+}
+
 VOID
 PatchWinloadTransferToKernel (
   IN UINT8 *ShellCode,
@@ -183,6 +309,7 @@ PatchWinloadTransferToKernel (
     // Set TransferToKernel Function Locations
     EFI_PHYSICAL_ADDRESS TransferToKernelAddr    = mWinloadBase + CodebaseSemester[i].TransferToKernelOffset;
     EFI_PHYSICAL_ADDRESS NewTransferToKernelAddr = TransferToKernelAddr - ShellCodeSize;
+    BOOLEAN              UseTextCave             = FALSE;
 
     // Parse TransferToKernel Function
     for (EFI_PHYSICAL_ADDRESS Current = TransferToKernelAddr; Current < TransferToKernelAddr + (mWinloadEnd - TransferToKernelAddr); Current += ARM64_INSTRUCTION_LENGTH) {
@@ -199,20 +326,43 @@ PatchWinloadTransferToKernel (
       // Show Detected Codebase Semester
       DEBUG ((EFI_D_WARN, "[WINLOAD] Detected Codebase Semester = %a\n", CodebaseSemester[i].Name));
 
+      // Use targeted, OOB-free, cache-coherent patcher on verified 26100.10248
+      if (TryPatchWinload10248 (Current)) {
+        return;
+      }
+
+      // Prefer an executable zero cave inside .text so PE headers (potentially NX) and .text[0..offset] are untouched
+      EFI_PHYSICAL_ADDRESS CaveAddr = FindTextZeroCave (mWinloadBase, mWinloadEnd, ShellCodeSize + ARM64_INSTRUCTION_LENGTH);
+      if (CaveAddr != 0) {
+        NewTransferToKernelAddr = CaveAddr;
+        UseTextCave             = TRUE;
+      }
+
       // Inject Shell Code
       CopyMem ((VOID *)NewTransferToKernelAddr, (CONST VOID *)ShellCode, ShellCodeSize);
+
+      if (UseTextCave) {
+        EFI_PHYSICAL_ADDRESS TailBranchAddr = NewTransferToKernelAddr + ShellCodeSize;
+        INT64                DeltaInsns     = ((INT64)TransferToKernelAddr - (INT64)TailBranchAddr) / ARM64_INSTRUCTION_LENGTH;
+        ARM64_INSTRUCTION (TailBranchAddr)  = 0x14000000U | ((UINT32)DeltaInsns & 0x03FFFFFFU);
+      }
 
       // Patch Jump Instruction
       ARM64_INSTRUCTION (Current) = ARM64_BRANCH_LOCATION_INSTRUCTION (Current, NewTransferToKernelAddr);
 
       // Flush Cache
-      WriteBackInvalidateDataCacheRange ((VOID *)NewTransferToKernelAddr, ShellCodeSize);
-      InvalidateInstructionCacheRange   ((VOID *)NewTransferToKernelAddr, ShellCodeSize);
+      UINTN FlushSize = UseTextCave ? (ShellCodeSize + ARM64_INSTRUCTION_LENGTH) : ShellCodeSize;
+      WriteBackInvalidateDataCacheRange ((VOID *)NewTransferToKernelAddr, FlushSize);
+      InvalidateInstructionCacheRange   ((VOID *)NewTransferToKernelAddr, FlushSize);
       WriteBackInvalidateDataCacheRange ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
       InvalidateInstructionCacheRange   ((VOID *)Current, ARM64_INSTRUCTION_LENGTH);
 
       // Show Progress
-      DEBUG ((EFI_D_WARN, "[WINLOAD] Injected Shell Code at 0x%p\n",        NewTransferToKernelAddr));
+      if (UseTextCave) {
+        DEBUG ((EFI_D_WARN, "[WINLOAD] Injected Shell Code in .text cave at 0x%p (tail B -> 0x%p)\n", NewTransferToKernelAddr, TransferToKernelAddr));
+      } else {
+        DEBUG ((EFI_D_WARN, "[WINLOAD] Injected Shell Code at 0x%p\n", NewTransferToKernelAddr));
+      }
       DEBUG ((EFI_D_WARN, "[WINLOAD] Patched Branch Instruction at 0x%p\n", Current));
       return;
     }
